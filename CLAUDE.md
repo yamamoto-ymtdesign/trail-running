@@ -34,17 +34,19 @@ WAKE ALPS TRAIL 2027 ロング（2027/3/22・49.8km・D+2,850m）に向けたト
 | コレクション | ドキュメント | 書き手 | フィールド |
 |---|---|---|---|
 | `weeks` | `w01`〜`w24` | Claude | n, start, end, phase, focus, hours[min,max], dplus[min,max], long[min,max](時間), sessions[{day,title,detail,hr}], note。hr は目標心拍の文（ランニング系のみ） |
-| `activities` | 自動ID | ユーザー | date, kind(trail/hill/road/hike/strength/other), min, km, dplus, hr, rpe(1-10), carbs(g合計), fluid(ml合計), gi(0-3), ex(筋トレのとき。種目IDの配列), note, createdAt |
+| `activities` | 自動ID | ユーザー | date, kind(trail/hill/road/hike/strength/other), min, km, dplus, hr, rpe(1-10), carbs(g合計), fluid(ml合計), gi(0-3), ex(筋トレのとき。種目IDの配列), fuel[{id,name,n,c}](補給リストから選んだもの。cは1単位の炭水化物g), fuelOther{text,g,est,src}(リスト外。gは炭水化物g), carbsPending(リスト外の換算待ちならtrue), note, createdAt |
 | `checkins` | `YYYY-MM-DD` | ユーザー | date, fatigue(1-5), quad(0-10), knee(0-10), where[], sleep(h), rhr, note |
 | `reviews` | `w01` など | Claude | date, week, title, body（プレーンテキスト） |
 | `config` | `main` | Claude | raceDate, raceName, distanceKm, dplusM, startTime, timeLimitH, targetTime, targetStretch, targetFloor, aid[{name,km,up,down,target,clock,cutoff,margin}], aidNote, hr{max,basis}, planVersion, updatedAt |
 | `knowledge` | `main` | Claude | body（ナレッジ本文）, sources, updatedAt。アプリの「Claudeに質問」が毎回これを読む |
 | `qa` | 自動ID | アプリ | q, a, createdAt, truncated。「Claudeに質問」の質問と回答 |
+| `fuelItems` | 自動ID | ユーザー・Claude | name, unit, carbs(1単位の炭水化物g), est(目安ならtrue), order, createdAt。補給のよく食べるものリスト。アプリの「補給」で選ぶと、炭水化物の合計を自動計算する |
 
 週の集計で走行量に数えるのは trail / hill / road / hike だけ（strength と other は除く）。
 
 ## 週次レビューの手順（「今週のレビューをして」と頼まれたら）
 
+0. **補給の換算待ち**：`activities` で `carbsPending == true` の記録を探し、`fuelOther.text` の食べものの炭水化物量をブラウザ等で調べて換算する。`fuelOther.g` に量、`fuelOther.est` に目安かどうか（公式表示ならfalse）、`fuelOther.src` に出典URLを入れ、`carbs` に足し、`carbsPending` を false にする。よく食べるものなら `fuelItems` にも追加する。ユーザーに頼まれたときも同じ（レビューを待たない）
 1. **読む**：`activities`（直近5週）、`checkins`（直近14日）、`weeks` の今週と次の4週、`reviews` の前回分、`qa`（前回のレビュー以降の質問。気にしていることの手がかりになる）
 2. **集計する**：週の時間・D+・最長の1回・km-effort を計画の幅と比べる。補給の g/時、定点テストの結果も見る
 3. **ルールを当てる**

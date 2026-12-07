@@ -151,6 +151,22 @@ textarea { min-height: 64px; resize: vertical; }
 .exquick { margin-top: 6px; }
 .exquick button { font-size: .8rem; min-height: 30px; padding: 3px 9px; }
 .exlist { font-size: .78rem; color: var(--accent); }
+/* fuel picker */
+.fuel-list { display: grid; gap: 6px; }
+.fuel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.fuel-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.fuel-row .nm { font-size: .9rem; overflow-wrap: anywhere; }
+.fuel-row .cg { font-family: var(--font-num); font-size: .78rem; color: var(--ink-2); margin-left: 6px; white-space: nowrap; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { appearance: none; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; width: 36px; height: 36px; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.stepper output { min-width: 1.8em; text-align: center; font-family: var(--font-num); }
+.fuel-sum { font-size: .86rem; color: var(--ink-2); }
+.fuel-sum b { color: var(--ink); }
+.fuel-edit { margin-top: 4px; }
+.fuel-edit .row { margin-top: 8px; }
+.fuel-del { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .86rem; padding: 2px 0; }
+.pend { font-size: .74rem; color: var(--warn); }
+
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .rangef { display: grid; grid-template-columns: minmax(0, 1fr) 2.6em; align-items: center; gap: 10px; }
 .rangef output { font-family: var(--font-num); text-align: right; font-size: 1.05rem; }
@@ -366,8 +382,31 @@ details > .row, details > .field { margin-top: 10px; }
           </div>
           <details id="a-fuel">
             <summary>補給（ロング走・模擬レースのとき）</summary>
+            <div class="field">
+              <span class="flabel" id="a-fi-l">摂取したもの（＋で個数を足す）</span>
+              <div class="fuel-list" id="a-fi" aria-labelledby="a-fi-l"></div>
+              <details class="fuel-edit" id="a-fe">
+                <summary>リストに追加・削除</summary>
+                <div class="row">
+                  <div class="field"><label for="fe-name">名前</label><input type="text" id="fe-name" placeholder="例：どら焼き" autocomplete="off"></div>
+                  <div class="field"><label for="fe-unit">単位</label><input type="text" id="fe-unit" placeholder="例：1個" autocomplete="off"></div>
+                  <div class="field"><label for="fe-g">1単位の炭水化物 g</label><input type="number" id="fe-g" inputmode="decimal" min="0" step="0.5" placeholder="30"></div>
+                </div>
+                <div class="actions"><button class="ghost" type="button" id="fe-add">リストに追加</button><span class="formmsg" id="fe-msg"></span></div>
+                <div id="fe-list"></div>
+              </details>
+            </div>
+            <div class="field">
+              <span class="flabel" id="a-fo-l">リスト外</span>
+              <div class="row">
+                <div class="field"><label for="a-fo-text">食べたもの</label><input type="text" id="a-fo-text" placeholder="例：どら焼き1個、おかゆ200g" autocomplete="off"></div>
+                <div class="field"><label for="a-fo-g">炭水化物 g（わかれば）</label><input type="number" id="a-fo-g" inputmode="decimal" min="0" step="0.5" placeholder="わからなければ空欄"></div>
+              </div>
+              <div class="hint">炭水化物が分からないときは、食べたものだけ書いてください。Claudeが調べて換算します。</div>
+            </div>
+            <div class="fuel-sum" id="a-fsum"></div>
             <div class="row">
-              <div class="field"><label for="a-carbs">炭水化物 合計 g</label><input type="number" id="a-carbs" inputmode="numeric" min="0" placeholder="180"></div>
+              <div class="field"><label for="a-carbs" id="a-carbs-l">炭水化物 合計 g（自動計算。直接入力も可）</label><input type="number" id="a-carbs" inputmode="numeric" min="0" placeholder="180"></div>
               <div class="field"><label for="a-fluid">水分 合計 ml</label><input type="number" id="a-fluid" inputmode="numeric" min="0" step="50" placeholder="1500"></div>
             </div>
             <div class="field">
@@ -538,7 +577,7 @@ details > .row, details > .field { margin-top: 10px; }
     return null;
   }
 
-  const state = { weeks: [], acts: [], checks: [], reviews: [], config: null, db: null, canWrite: true, selWeek: null, conn: "loading", qa: [], localQa: [], knowledge: null, sample: null, askPending: null };
+  const state = { weeks: [], acts: [], checks: [], reviews: [], config: null, db: null, canWrite: true, selWeek: null, conn: "loading", qa: [], fuelItems: [], localQa: [], knowledge: null, sample: null, askPending: null };
   const today = todayStr();
   const nowWeek = Math.min(Math.max(weekOf(today), 1), 24);
   state.selWeek = nowWeek;
@@ -885,6 +924,13 @@ details > .row, details > .field { margin-top: 10px; }
   }
 
   /* ---------- lists ---------- */
+  function fuelCell(a) {
+    const parts = [];
+    if (a.fuel && a.fuel.length) parts.push(a.fuel.map(x => `${esc(x.name)}×${x.n}`).join("・"));
+    if (a.fuelOther && (a.fuelOther.text || a.fuelOther.g != null)) parts.push(`${esc(a.fuelOther.text || "リスト外")}${a.fuelOther.g != null ? `（${fuelRound(+a.fuelOther.g)}g${a.fuelOther.est ? "・推定" : ""}）` : ""}`);
+    if (!parts.length) return "";
+    return `<div class="exlist">補給：${parts.join("＋")}${a.carbsPending ? ` <span class="pend">換算待ち</span>` : ""}</div>`;
+  }
   function renderRecent() {
     const box = $("recent");
     const rows = state.acts.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, 20);
@@ -895,7 +941,7 @@ details > .row, details > .field { margin-top: 10px; }
         <td class="r num">${fmtMin(a.min)}${s ? ` <span class="flag" title="直近30日の最長の${s.ratio.toFixed(2)}倍">↑</span>` : ""}</td>
         <td class="r num">${a.km != null ? fmtH(a.km) : "—"}</td><td class="r num">${a.dplus != null ? Math.round(a.dplus).toLocaleString() : "—"}</td>
         <td class="r num">${a.rpe ?? "—"}</td><td class="r num">${gph != null ? gph + "g/時" : "—"}</td>
-        <td class="memo">${a.ex && a.ex.length ? `<div class="exlist">${a.ex.map(id => esc(EX[id] ? EX[id].name : id)).join("・")}</div>` : ""}${esc(a.note || "")}</td>
+        <td class="memo">${fuelCell(a)}${a.ex && a.ex.length ? `<div class="exlist">${a.ex.map(id => esc(EX[id] ? EX[id].name : id)).join("・")}</div>` : ""}${esc(a.note || "")}</td>
         <td class="nowrap"><button class="del edit" data-id="${esc(a.id)}" type="button">編集</button><button class="del" data-id="${esc(a.id)}" type="button">削除</button></td></tr>`;
     }).join("")}</tbody></table>`;
   }
@@ -1131,6 +1177,61 @@ details > .row, details > .field { margin-top: 10px; }
   [["a-rpe", "a-rpe-o"], ["c-quad", "c-quad-o"], ["c-knee", "c-knee-o"]].forEach(([i, o]) => $(i).addEventListener("input", () => { $(o).textContent = $(i).value; }));
   $("a-date").value = today; $("c-date").value = today;
 
+  /* ---------- fuel picker ---------- */
+  const fuelSel = new Map();   // id -> { id, name, c, n }
+  let carbsManual = false;
+  const fuelRound = v => Math.round(v * 10) / 10;
+  function fuelTotals() {
+    let list = 0;
+    fuelSel.forEach(x => { list += x.n * x.c; });
+    const other = numOrNull($("a-fo-g").value);
+    return { list, other, total: list + (other || 0), pending: !!$("a-fo-text").value.trim() && other == null };
+  }
+  function syncCarbs() {
+    const t = fuelTotals(), any = [...fuelSel.values()].some(x => x.n > 0) || t.other != null;
+    if (!carbsManual) $("a-carbs").value = any ? (fuelRound(t.total) || "") : "";
+    const parts = [];
+    if (any) parts.push(`リスト <b class="num">${fuelRound(t.list)}</b> g` + (t.other != null ? ` ＋ リスト外 <b class="num">${fuelRound(t.other)}</b> g` : ""));
+    if (t.pending) parts.push(`<span class="pend">リスト外「${esc($("a-fo-text").value.trim())}」は換算待ち（保存後にClaudeが調べます）</span>`);
+    $("a-fsum").innerHTML = parts.join("　");
+    updGph();
+  }
+  function renderFuelList() {
+    const items = state.fuelItems.slice();
+    fuelSel.forEach(x => { if (x.n > 0 && !items.some(i => i.id === x.id)) items.push({ id: x.id, name: x.name + "（リストにない）", carbs: x.c, unit: "" }); });
+    $("a-fi").innerHTML = items.length ? items.map(i => {
+      const n = (fuelSel.get(i.id) || {}).n || 0;
+      return `<div class="fuel-row${n ? " on" : ""}" data-id="${esc(i.id)}"><div class="nm">${esc(i.name)}${i.unit ? `（${esc(i.unit)}）` : ""}<span class="cg">${fuelRound(+i.carbs)}g${i.est ? "（目安）" : ""}</span></div>
+        <div class="stepper"><button type="button" data-d="-1" aria-label="${esc(i.name)}を1つ減らす">−</button><output>${n}</output><button type="button" data-d="1" aria-label="${esc(i.name)}を1つ増やす">＋</button></div></div>`;
+    }).join("") : `<p class="hint">${state.conn === "ready" ? "リストは空です。下の「リストに追加・削除」から入れてください。" : "読み込み中…"}</p>`;
+    $("fe-list").innerHTML = state.fuelItems.map(i => `<div class="fuel-del"><span>${esc(i.name)}${i.unit ? `（${esc(i.unit)}）` : ""} ${fuelRound(+i.carbs)}g${i.est ? "（目安）" : ""}</span><button class="del" type="button" data-fdel="${esc(i.id)}">削除</button></div>`).join("");
+  }
+  $("a-fi").addEventListener("click", e => {
+    const b = e.target.closest("button[data-d]"); if (!b) return;
+    const row = b.closest(".fuel-row"), id = row.dataset.id;
+    const item = state.fuelItems.find(i => i.id === id) || fuelSel.get(id); if (!item) return;
+    const cur = fuelSel.get(id) || { id, name: item.name, c: +(item.carbs ?? item.c), n: 0 };
+    cur.n = Math.max(0, cur.n + (+b.dataset.d)); 
+    if (cur.n === 0) fuelSel.delete(id); else fuelSel.set(id, cur);
+    carbsManual = false; renderFuelList(); syncCarbs();
+  });
+  ["a-fo-text", "a-fo-g"].forEach(i => $(i).addEventListener("input", () => { carbsManual = false; syncCarbs(); }));
+  $("a-carbs").addEventListener("input", () => { carbsManual = true; });
+  $("fe-add").addEventListener("click", async () => {
+    const name = $("fe-name").value.trim(), unit = $("fe-unit").value.trim(), g = numOrNull($("fe-g").value);
+    if (!name || g == null) { $("fe-msg").textContent = "名前と、1単位の炭水化物 g を入れてください。"; return; }
+    if (!state.db || !state.canWrite) { $("fe-msg").textContent = "保存できません（閲覧のみ）。"; return; }
+    try {
+      await state.db.collection("fuelItems").add({ name, unit, carbs: g, order: Date.now(), createdAt: new Date().toISOString() });
+      ["fe-name", "fe-unit", "fe-g"].forEach(i => { $(i).value = ""; }); $("fe-msg").textContent = "追加しました。";
+    } catch (err) { $("fe-msg").textContent = "追加できませんでした。通信を確認してください。"; }
+  });
+  $("fe-list").addEventListener("click", async e => {
+    const b = e.target.closest("[data-fdel]"); if (!b || !state.db) return;
+    if (!b.classList.contains("confirm")) { b.classList.add("confirm"); b.textContent = "本当に削除"; return; }
+    try { await state.db.doc("fuelItems/" + b.dataset.fdel).delete(); } catch (err) { b.textContent = "削除できません"; }
+  });
+
   const updGph = () => {
     const m = parseDur($("a-min").value), c = numOrNull($("a-carbs").value);
     $("a-gph").textContent = m && c ? `≈ ${Math.round(c / (m / 60))} g/時` : "時間と炭水化物を入れると g/時 を計算します";
@@ -1174,9 +1275,19 @@ details > .row, details > .field { margin-top: 10px; }
     $("a-cancel").hidden = !id;
     $("form-act").classList.toggle("editing", !!id);
   }
+  function fuelDoc() {
+    const sel = [...fuelSel.values()].filter(x => x.n > 0).map(x => ({ id: x.id, name: x.name, n: x.n, c: x.c }));
+    const text = $("a-fo-text").value.trim(), g = numOrNull($("a-fo-g").value);
+    const out = {};
+    if (sel.length) out.fuel = sel;
+    if (text || g != null) out.fuelOther = { text, g };
+    out.carbsPending = !!text && g == null;
+    return out;
+  }
   function clearActForm() {
     ["a-min", "a-km", "a-dplus", "a-hr", "a-carbs", "a-fluid", "a-note"].forEach(i => { $(i).value = ""; });
-    $("a-rpe").value = 4; $("a-rpe-o").textContent = "4"; giSeg.set(null); exSeg.set([]); $("a-fuel").open = false; updGph();
+    $("a-rpe").value = 4; $("a-rpe-o").textContent = "4"; giSeg.set(null); exSeg.set([]); $("a-fuel").open = false;
+    fuelSel.clear(); $("a-fo-text").value = ""; $("a-fo-g").value = ""; carbsManual = false; renderFuelList(); syncCarbs();
   }
   function startEdit(a) {
     $("tab-act").click(); setEditing(a.id);
@@ -1185,7 +1296,10 @@ details > .row, details > .field { margin-top: 10px; }
     $("a-km").value = a.km ?? ""; $("a-dplus").value = a.dplus ?? ""; $("a-hr").value = a.hr ?? "";
     $("a-rpe").value = a.rpe ?? 4; $("a-rpe-o").textContent = $("a-rpe").value;
     $("a-carbs").value = a.carbs ?? ""; $("a-fluid").value = a.fluid ?? "";
-    giSeg.set(a.gi ?? null); $("a-fuel").open = a.carbs != null || a.fluid != null || a.gi != null; updGph();
+    fuelSel.clear(); (a.fuel || []).forEach(x => fuelSel.set(x.id, { id: x.id, name: x.name, c: +x.c, n: +x.n }));
+    $("a-fo-text").value = a.fuelOther ? a.fuelOther.text || "" : ""; $("a-fo-g").value = a.fuelOther && a.fuelOther.g != null ? a.fuelOther.g : "";
+    carbsManual = a.carbs != null; renderFuelList();
+    giSeg.set(a.gi ?? null); $("a-fuel").open = a.carbs != null || a.fluid != null || a.gi != null || !!a.fuelOther; syncCarbs();
     $("a-note").value = a.note || ""; $("a-msg").textContent = "";
     goTo($("log-h"));
   }
@@ -1202,7 +1316,7 @@ details > .row, details > .field { margin-top: 10px; }
     const doc = {
       date, kind, min: min || null, km: numOrNull($("a-km").value), dplus: numOrNull($("a-dplus").value), hr: numOrNull($("a-hr").value),
       rpe: +$("a-rpe").value, carbs: numOrNull($("a-carbs").value), fluid: numOrNull($("a-fluid").value),
-      gi: giSeg.get() == null ? null : +giSeg.get(), ...(kind === "strength" ? { ex: exSeg.get() } : {}), note: $("a-note").value.trim(), createdAt: new Date().toISOString(),
+      gi: giSeg.get() == null ? null : +giSeg.get(), ...(kind === "strength" ? { ex: exSeg.get() } : {}), ...fuelDoc(), note: $("a-note").value.trim(), createdAt: new Date().toISOString(),
     };
     $("a-save").disabled = true;
     try {
@@ -1404,7 +1518,7 @@ details > .row, details > .field { margin-top: 10px; }
     const user = await use("user").catch(() => null);
     if (user) { try { const c = await user.can("data.write"); if (c === false) state.canWrite = false; } catch (_) {} }
     const onErr = e => { if (e && e.code === "revoked") { state.db = null; state.conn = "offline"; } setWritable(); render(); };
-    let pending = 7, checksLoaded = false;
+    let pending = 8, checksLoaded = false;
     const ready = () => { if (pending > 0 && --pending === 0) { state.conn = "ready"; setWritable(); } render(); };
     db.collection("weeks").onSnapshot(s => { state.weeks = rows(s).map(w => ({ ...w, n: +w.n })).sort((a, b) => a.n - b.n); ready(); }, onErr);
     db.collection("activities").orderBy("date", "desc").limit(600).onSnapshot(s => { state.acts = rows(s); ready(); }, onErr);
@@ -1413,10 +1527,12 @@ details > .row, details > .field { margin-top: 10px; }
     db.doc("config/main").onSnapshot(s => { state.config = s.exists ? s.data() : null; ready(); }, onErr);
     db.doc("knowledge/main").onSnapshot(s => { state.knowledge = s.exists ? s.data() : null; ready(); }, onErr);
     db.collection("qa").orderBy("createdAt", "desc").limit(40).onSnapshot(s => { state.qa = rows(s); renderChat(); ready(); }, onErr);
+    db.collection("fuelItems").onSnapshot(s => { state.fuelItems = rows(s).sort((a, b) => (a.order || 0) - (b.order || 0)); renderFuelList(); ready(); }, onErr);
     setWritable();
   }
 
   setWritable();
+  renderFuelList(); syncCarbs();
   renderAll();
   connect();
 })();
