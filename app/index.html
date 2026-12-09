@@ -378,7 +378,7 @@ details > .row, details > .field { margin-top: 10px; }
           </div>
           <div class="field">
             <label for="a-rpe">きつさ（1 楽 〜 10 限界）</label>
-            <div class="rangef"><input type="range" id="a-rpe" min="1" max="10" value="4"><output id="a-rpe-o" for="a-rpe">4</output></div>
+            <div class="rangef"><input type="range" id="a-rpe" min="1" max="10" value="2"><output id="a-rpe-o" for="a-rpe">2</output></div>
           </div>
           <details id="a-fuel">
             <summary>補給（ロング走・模擬レースのとき）</summary>
@@ -1286,7 +1286,7 @@ details > .row, details > .field { margin-top: 10px; }
   }
   function clearActForm() {
     ["a-min", "a-km", "a-dplus", "a-hr", "a-carbs", "a-fluid", "a-note"].forEach(i => { $(i).value = ""; });
-    $("a-rpe").value = 4; $("a-rpe-o").textContent = "4"; giSeg.set(null); exSeg.set([]); $("a-fuel").open = false;
+    $("a-rpe").value = 2; $("a-rpe-o").textContent = "2"; giSeg.set(null); exSeg.set([]); $("a-fuel").open = false;
     fuelSel.clear(); $("a-fo-text").value = ""; $("a-fo-g").value = ""; carbsManual = false; renderFuelList(); syncCarbs();
   }
   function startEdit(a) {
@@ -1294,7 +1294,7 @@ details > .row, details > .field { margin-top: 10px; }
     $("a-date").value = a.date; kindSeg.set(a.kind); exSeg.set(a.ex || []); updMinLabel();
     $("a-min").value = a.min != null ? fmtMin(a.min) : "";
     $("a-km").value = a.km ?? ""; $("a-dplus").value = a.dplus ?? ""; $("a-hr").value = a.hr ?? "";
-    $("a-rpe").value = a.rpe ?? 4; $("a-rpe-o").textContent = $("a-rpe").value;
+    $("a-rpe").value = a.rpe ?? 2; $("a-rpe-o").textContent = $("a-rpe").value;
     $("a-carbs").value = a.carbs ?? ""; $("a-fluid").value = a.fluid ?? "";
     fuelSel.clear(); (a.fuel || []).forEach(x => fuelSel.set(x.id, { id: x.id, name: x.name, c: +x.c, n: +x.n }));
     $("a-fo-text").value = a.fuelOther ? a.fuelOther.text || "" : ""; $("a-fo-g").value = a.fuelOther && a.fuelOther.g != null ? a.fuelOther.g : "";
