@@ -166,6 +166,8 @@ textarea { min-height: 64px; resize: vertical; }
 .fuel-edit .row { margin-top: 8px; }
 .fuel-del { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .86rem; padding: 2px 0; }
 .pend { font-size: .74rem; color: var(--warn); }
+.totop-row { display: flex; justify-content: flex-end; }
+.totop { appearance: none; border: 0; background: none; color: var(--accent); font-size: .82rem; font-weight: 700; cursor: pointer; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; }
 
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .rangef { display: grid; grid-template-columns: minmax(0, 1fr) 2.6em; align-items: center; gap: 10px; }
@@ -289,7 +291,7 @@ details > .row, details > .field { margin-top: 10px; }
 </style>
 
 <div class="wrap">
-  <header class="top">
+  <header class="top" id="pagetop">
     <div class="eyebrow">WAKE ALPS TRAIL 2027 ・ ロング 49.8km・D+2,850m ・ 2027年3月22日（月・祝）</div>
     <div class="titlerow">
       <h1>和気アルプス50K ログ</h1>
@@ -495,6 +497,15 @@ details > .row, details > .field { margin-top: 10px; }
     </div>
   </div>
 
+  <section class="panel" aria-labelledby="rc-h">
+    <div class="panel-head"><h2 id="rc-h">最近の練習</h2><span class="sub">直近20件</span></div>
+    <div class="tablewrap" id="recent"></div>
+  </section>
+  <section class="panel" aria-labelledby="ck-h">
+    <div class="panel-head"><h2 id="ck-h">最近の体調</h2><span class="sub">直近10日</span></div>
+    <div class="tablewrap" id="checks"></div>
+  </section>
+
   <section class="panel" id="strength" aria-labelledby="st-h">
     <div class="panel-head">
       <h2 id="st-h">筋トレのやり方</h2>
@@ -509,15 +520,6 @@ details > .row, details > .field { margin-top: 10px; }
       <p>W1〜W2は自重・2セットから。12回が楽になったら、リュックに5kg → 10kg を入れて負荷を足す。</p>
     </div>
     <div class="ex-grid" id="ex-grid"></div>
-  </section>
-
-  <section class="panel" aria-labelledby="rc-h">
-    <div class="panel-head"><h2 id="rc-h">最近の練習</h2><span class="sub">直近20件</span></div>
-    <div class="tablewrap" id="recent"></div>
-  </section>
-  <section class="panel" aria-labelledby="ck-h">
-    <div class="panel-head"><h2 id="ck-h">最近の体調</h2><span class="sub">直近10日</span></div>
-    <div class="tablewrap" id="checks"></div>
   </section>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -1530,6 +1532,14 @@ details > .row, details > .field { margin-top: 10px; }
     db.collection("fuelItems").onSnapshot(s => { state.fuelItems = rows(s).sort((a, b) => (a.order || 0) - (b.order || 0)); renderFuelList(); ready(); }, onErr);
     setWritable();
   }
+
+  /* 各セクションの下に「topに戻る」を付ける */
+  document.querySelectorAll("section.panel").forEach(sec => {
+    const row = document.createElement("div"); row.className = "totop-row";
+    row.innerHTML = '<button type="button" class="totop">↑ topに戻る</button>';
+    sec.appendChild(row);
+  });
+  document.addEventListener("click", e => { if (e.target.closest(".totop")) { window.scrollTo({ top: 0 }); goTo($("pagetop")); setTimeout(() => window.scrollTo({ top: 0 }), 450); } });
 
   setWritable();
   renderFuelList(); syncCarbs();
